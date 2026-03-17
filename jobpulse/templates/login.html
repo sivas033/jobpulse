@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JobPulse — Sign In</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue:    #0057B8;
+    --blue-dk: #003F8A;
+    --blue-lt: #EBF2FB;
+    --teal:    #00A78E;
+    --gray-50: #F4F6F9;
+    --gray-100:#E8ECF1;
+    --gray-300:#B0BAC8;
+    --gray-500:#6B7A90;
+    --gray-700:#3A4556;
+    --gray-900:#1A2130;
+    --white:   #FFFFFF;
+    --error:   #D93025;
+    --success: #1A7F4B;
+    --shadow:  0 2px 12px rgba(0,0,0,0.08);
+    --radius:  6px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--gray-50);
+    min-height: 100vh;
+    display: flex;
+  }
+
+  /* LEFT PANEL */
+  .left-panel {
+    width: 45%;
+    background: var(--blue);
+    background-image:
+      linear-gradient(135deg, var(--blue-dk) 0%, var(--blue) 60%, #0070E0 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 60px 56px;
+    position: relative;
+    overflow: hidden;
+  }
+  .left-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(circle at 10% 20%, rgba(255,255,255,0.06) 0%, transparent 50%),
+      radial-gradient(circle at 90% 80%, rgba(0,167,142,0.15) 0%, transparent 50%);
+  }
+  .left-panel::after {
+    content: '';
+    position: absolute;
+    bottom: -80px; right: -80px;
+    width: 320px; height: 320px;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 50%;
+  }
+  .brand {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 64px;
+  }
+  .brand-icon {
+    width: 40px; height: 40px;
+    background: var(--teal);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .brand-name {
+    font-size: 22px;
+    font-weight: 700;
+    color: white;
+    letter-spacing: -0.3px;
+  }
+  .left-content { position: relative; }
+  .left-heading {
+    font-size: 36px;
+    font-weight: 600;
+    color: white;
+    line-height: 1.25;
+    letter-spacing: -0.5px;
+    margin-bottom: 20px;
+  }
+  .left-sub {
+    font-size: 15px;
+    color: rgba(255,255,255,0.7);
+    line-height: 1.7;
+    margin-bottom: 48px;
+  }
+  .stats-row {
+    display: flex;
+    gap: 32px;
+  }
+  .stat-item { }
+  .stat-num {
+    font-size: 28px;
+    font-weight: 700;
+    color: white;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: -1px;
+  }
+  .stat-lbl {
+    font-size: 12px;
+    color: rgba(255,255,255,0.55);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-top: 2px;
+  }
+  .divider-v {
+    width: 1px;
+    background: rgba(255,255,255,0.15);
+    align-self: stretch;
+  }
+
+  /* RIGHT PANEL */
+  .right-panel {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 40px;
+  }
+  .form-card {
+    width: 100%;
+    max-width: 420px;
+  }
+  .form-header {
+    margin-bottom: 32px;
+  }
+  .form-header h2 {
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--gray-900);
+    letter-spacing: -0.4px;
+    margin-bottom: 6px;
+  }
+  .form-header p {
+    font-size: 14px;
+    color: var(--gray-500);
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    border-bottom: 2px solid var(--gray-100);
+    margin-bottom: 28px;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 10px 0;
+    background: none;
+    border: none;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--gray-400);
+    cursor: pointer;
+    position: relative;
+    transition: color 0.2s;
+  }
+  .tab-btn.active { color: var(--blue); }
+  .tab-btn.active::after {
+    content: '';
+    position: absolute;
+    bottom: -2px; left: 0; right: 0;
+    height: 2px;
+    background: var(--blue);
+  }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Form elements */
+  .field { margin-bottom: 18px; }
+  .field label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gray-700);
+    margin-bottom: 6px;
+  }
+  .field input {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1.5px solid var(--gray-100);
+    border-radius: var(--radius);
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--gray-900);
+    background: white;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+  .field input:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(0,87,184,0.1);
+  }
+  .btn-primary {
+    width: 100%;
+    padding: 11px;
+    background: var(--blue);
+    color: white;
+    border: none;
+    border-radius: var(--radius);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    margin-top: 4px;
+    letter-spacing: 0.2px;
+  }
+  .btn-primary:hover { background: var(--blue-dk); }
+  .btn-primary:active { transform: scale(0.99); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  /* Alerts */
+  .alert {
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  .alert.error { background: #FEF2F2; border-left: 3px solid var(--error); color: var(--error); display: block; }
+  .alert.success { background: #F0FBF6; border-left: 3px solid var(--success); color: var(--success); display: block; }
+
+  .form-footer {
+    text-align: center;
+    margin-top: 20px;
+    font-size: 12px;
+    color: var(--gray-300);
+  }
+
+  @media (max-width: 768px) {
+    .left-panel { display: none; }
+    .right-panel { padding: 32px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="left-panel">
+  <div class="brand">
+    <div class="brand-icon">💼</div>
+    <span class="brand-name">JobPulse</span>
+  </div>
+  <div class="left-content">
+    <h1 class="left-heading">Real-time Job Market<br>Intelligence Platform</h1>
+    <p class="left-sub">Aggregate, analyze, and track job listings from<br>multiple global sources in one unified dashboard.</p>
+    <div class="stats-row">
+      <div class="stat-item">
+        <div class="stat-num">10K+</div>
+        <div class="stat-lbl">Live Jobs</div>
+      </div>
+      <div class="divider-v"></div>
+      <div class="stat-item">
+        <div class="stat-num">4</div>
+        <div class="stat-lbl">Data Sources</div>
+      </div>
+      <div class="divider-v"></div>
+      <div class="stat-item">
+        <div class="stat-num">50+</div>
+        <div class="stat-lbl">Countries</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="right-panel">
+  <div class="form-card">
+    <div class="form-header">
+      <h2>Welcome to JobPulse</h2>
+      <p>Sign in to access your dashboard</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('login')">Sign In</button>
+      <button class="tab-btn" onclick="switchTab('register')">Create Account</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div class="tab-content active" id="tab-login">
+      <div class="alert" id="login-alert"></div>
+      <div class="field">
+        <label>Username</label>
+        <input type="text" id="login-username" placeholder="Enter your username" autocomplete="username">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="Enter your password" autocomplete="current-password">
+      </div>
+      <button class="btn-primary" id="login-btn" onclick="doLogin()">Sign In</button>
+    </div>
+
+    <!-- REGISTER -->
+    <div class="tab-content" id="tab-register">
+      <div class="alert" id="reg-alert"></div>
+      <div class="field">
+        <label>Username</label>
+        <input type="text" id="reg-username" placeholder="Choose a username (min 3 chars)">
+      </div>
+      <div class="field">
+        <label>Email Address</label>
+        <input type="email" id="reg-email" placeholder="your@email.com">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="reg-password" placeholder="Minimum 6 characters">
+      </div>
+      <div class="field">
+        <label>Confirm Password</label>
+        <input type="password" id="reg-confirm" placeholder="Repeat your password">
+      </div>
+      <button class="btn-primary" id="reg-btn" onclick="doRegister()">Create Account</button>
+    </div>
+
+    <div class="form-footer">JobPulse · Job Market Data Pipeline</div>
+  </div>
+</div>
+
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='register')));
+  document.getElementById('tab-login').classList.toggle('active', tab==='login');
+  document.getElementById('tab-register').classList.toggle('active', tab==='register');
+}
+
+function showAlert(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = `alert ${type}`;
+}
+
+async function doLogin() {
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true; btn.textContent = 'Signing in...';
+  const res = await fetch('/api/login', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      username: document.getElementById('login-username').value,
+      password: document.getElementById('login-password').value
+    })
+  });
+  const data = await res.json();
+  if (data.ok) { window.location.href = '/dashboard'; }
+  else {
+    showAlert('login-alert', data.error, 'error');
+    btn.disabled = false; btn.textContent = 'Sign In';
+  }
+}
+
+async function doRegister() {
+  const btn = document.getElementById('reg-btn');
+  btn.disabled = true; btn.textContent = 'Creating account...';
+  const res = await fetch('/api/register', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      username: document.getElementById('reg-username').value,
+      email:    document.getElementById('reg-email').value,
+      password: document.getElementById('reg-password').value,
+      confirm:  document.getElementById('reg-confirm').value
+    })
+  });
+  const data = await res.json();
+  if (data.ok) {
+    showAlert('reg-alert', 'Account created! Please sign in.', 'success');
+    setTimeout(() => switchTab('login'), 1500);
+  } else {
+    showAlert('reg-alert', data.error, 'error');
+  }
+  btn.disabled = false; btn.textContent = 'Create Account';
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    if (document.getElementById('tab-login').classList.contains('active')) doLogin();
+    else doRegister();
+  }
+});
+</script>
+</body>
+</html>

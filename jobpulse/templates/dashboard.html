@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% set active_page = "dashboard" %}
+{% block title %}Analytics Dashboard{% endblock %}
+{% block page_title %}Analytics Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="filter-bar" style="margin-bottom:20px;">
+  <div class="filter-group" style="max-width:260px;">
+    <label>📍 Filter by Location</label>
+    <input type="text" id="loc-filter" placeholder="e.g. India, USA, London, Remote…" oninput="debounceLoad()">
+  </div>
+  <div class="filter-group" style="max-width:180px;">
+    <label>Category</label>
+    <select id="cat-filter" onchange="loadAll()">
+      <option value="">All Categories</option>
+    </select>
+  </div>
+  <button class="btn-search" onclick="loadAll()">Apply</button>
+</div>
+
+<!-- KPIs -->
+<div class="kpi-grid" id="kpis">
+  <div class="kpi-card blue"><div class="kpi-label">Total Jobs</div><div class="kpi-value" id="k-total">—</div><div class="kpi-icon">📋</div></div>
+  <div class="kpi-card teal"><div class="kpi-label">Companies</div><div class="kpi-value" id="k-companies">—</div><div class="kpi-icon">🏢</div></div>
+  <div class="kpi-card amber"><div class="kpi-label">Avg Salary</div><div class="kpi-value" id="k-salary">—</div><div class="kpi-icon">💰</div></div>
+  <div class="kpi-card green"><div class="kpi-label">Locations</div><div class="kpi-value" id="k-locations">—</div><div class="kpi-icon">🌍</div></div>
+</div>
+
+<div class="chart-grid-2">
+  <div class="card">
+    <div class="card-title">📊 Jobs by Category</div>
+    <div class="chart-wrap"><canvas id="chart-category"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title">🎯 Jobs by Level</div>
+    <div class="chart-wrap"><canvas id="chart-level"></canvas></div>
+  </div>
+</div>
+
+<div class="chart-grid-2">
+  <div class="card">
+    <div class="card-title">🏢 Top 10 Hiring Companies</div>
+    <div class="chart-wrap" style="height:260px"><canvas id="chart-companies"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title">🌐 Jobs by Source</div>
+    <div class="chart-wrap"><canvas id="chart-source"></canvas></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">🏷️ Top 15 In-Demand Skills</div>
+  <div class="chart-wrap" style="height:260px"><canvas id="chart-skills"></canvas></div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CORP_COLORS = ['#0057B8','#00A78E','#E07B00','#1A7F4B','#7B3FA8','#C0392B','#2980B9','#16A085','#D35400','#27AE60','#8E44AD','#E74C3C','#3498DB','#1ABC9C','#F39C12'];
+let charts = {};
+
+function destroyChart(id) { if(charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+function makeBar(id, labels, data, horizontal=false) {
+  destroyChart(id);
+  if(!labels.length) { document.getElementById(id).parentElement.innerHTML = '<div class="empty-state"><div class="icon">📊</div><p>No data for this filter</p></div>'; return; }
+  const ctx = document.getElementById(id);
+  if(!ctx) return;
+  charts[id] = new Chart(ctx.getContext('2d'), {
+    type: 'bar',
+    data: { labels, datasets: [{ data, backgroundColor: CORP_COLORS.slice(0, labels.length), borderRadius: 4, borderSkipped: false }] },
+    options: {
+      indexAxis: horizontal ? 'y' : 'x',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#F4F6F9' }, ticks: { font: { size: 11 }, color: '#6B7A90' } },
+        y: { grid: { color: '#F4F6F9' }, ticks: { font: { size: 11 }, color: '#6B7A90' } }
+      }
+    }
+  });
+}
+
+function makeDoughnut(id, labels, data) {
+  destroyChart(id);
+  if(!labels.length) { document.getElementById(id).parentElement.innerHTML = '<div class="empty-state"><div class="icon">🎯</div><p>No data for this filter</p></div>'; return; }
+  const ctx = document.getElementById(id);
+  if(!ctx) return;
+  charts[id] = new Chart(ctx.getContext('2d'), {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data, backgroundColor: CORP_COLORS.slice(0, labels.length), borderWidth: 2, borderColor: '#fff' }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'right', labels: { font: { size: 11 }, color: '#6B7A90', boxWidth: 12 } } },
+      cutout: '60%'
+    }
+  });
+}
+
+async function loadAll() {
+  const loc = document.getElementById('loc-filter').value.trim();
+  const cat = document.getElementById('cat-filter').value.trim();
+
+  // Build query string with BOTH location and category
+  const params = new URLSearchParams();
+  if(loc) params.append('location', loc);
+  if(cat) params.append('category', cat);
+  const qs = params.toString() ? '?' + params.toString() : '';
+
+  // ✅ KPIs now also use filters
+  const statsRes = await fetch('/api/stats' + qs).then(r=>r.json());
+  document.getElementById('k-total').textContent     = fmtNum(statsRes.total);
+  document.getElementById('k-companies').textContent = fmtNum(statsRes.companies);
+  document.getElementById('k-salary').textContent    = statsRes.avg_salary ? '$'+Math.round(statsRes.avg_salary/1000)+'K' : 'N/A';
+  document.getElementById('k-locations').textContent = fmtNum(statsRes.locations);
+
+  // Charts
+  const cats     = await fetch('/api/chart/category'+qs).then(r=>r.json());
+  const levels   = await fetch('/api/chart/level'+qs).then(r=>r.json());
+  const companies= await fetch('/api/chart/companies'+qs).then(r=>r.json());
+  const sources  = await fetch('/api/chart/source').then(r=>r.json());
+  const skills   = await fetch('/api/chart/skills'+qs).then(r=>r.json());
+
+  makeBar('chart-category', cats.map(r=>r.category), cats.map(r=>r.count));
+  makeDoughnut('chart-level', levels.map(r=>r.job_level), levels.map(r=>r.count));
+  makeBar('chart-companies', companies.map(r=>r.company), companies.map(r=>r.count), true);
+  makeDoughnut('chart-source', sources.map(r=>r.source), sources.map(r=>r.count));
+  makeBar('chart-skills', skills.map(r=>r.skill), skills.map(r=>r.count), true);
+
+  // Populate category dropdown
+  const sel = document.getElementById('cat-filter');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All Categories</option>';
+  cats.forEach(c => sel.innerHTML += `<option value="${c.category}" ${c.category===cur?'selected':''}>${c.category}</option>`);
+}
+
+let debTimer;
+function debounceLoad() { clearTimeout(debTimer); debTimer = setTimeout(loadAll, 500); }
+
+loadAll();
+</script>
+{% endblock %}

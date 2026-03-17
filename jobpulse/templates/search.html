@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% set active_page = "search" %}
+{% block title %}Job Search{% endblock %}
+{% block page_title %}Job Search{% endblock %}
+
+{% block content %}
+
+<div class="filter-bar">
+  <div class="filter-group" style="flex:2; min-width:200px;">
+    <label>Search</label>
+    <input type="text" id="f-q" placeholder="Job title, skill, company…">
+  </div>
+  <div class="filter-group">
+    <label>📍 Location</label>
+    <input type="text" id="f-loc" placeholder="India, London, Remote…">
+  </div>
+  <div class="filter-group">
+    <label>Category</label>
+    <select id="f-cat"><option value="">All</option></select>
+  </div>
+  <div class="filter-group">
+    <label>Level</label>
+    <select id="f-lvl"><option value="">All</option></select>
+  </div>
+  <div class="filter-group">
+    <label>Source</label>
+    <select id="f-src"><option value="">All</option></select>
+  </div>
+  <div class="filter-group">
+    <label>Salary</label>
+    <select id="f-sal">
+      <option value="">All</option>
+      <option value="has">Has Salary</option>
+      <option value="0-50">$0 – $50K</option>
+      <option value="50-100">$50K – $100K</option>
+      <option value="100+">$100K+</option>
+    </select>
+  </div>
+  <button class="btn-search" onclick="search(1)">Search</button>
+</div>
+
+<!-- Results info + Export -->
+<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+  <div id="result-info" style="font-size:13px; color:var(--gray-500);"></div>
+  <div style="display:flex; gap:8px;">
+    <button class="btn-sm btn-outline" onclick="exportCSV()">⬇ Export CSV</button>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="table-card">
+  <div class="table-header">
+    <span class="table-title" id="table-label">Job Listings</span>
+  </div>
+  <div id="table-body">
+    <div class="loading"><div class="spinner"></div>Loading jobs…</div>
+  </div>
+  <div class="pagination" id="pagination" style="display:none;">
+    <span class="page-info" id="page-info"></span>
+    <div class="page-btns" id="page-btns"></div>
+  </div>
+</div>
+
+<!-- Track Job Modal -->
+<div class="modal-overlay" id="track-modal">
+  <div class="modal">
+    <div class="modal-title">➕ Track This Job</div>
+    <input type="hidden" id="tm-title">
+    <input type="hidden" id="tm-company">
+    <input type="hidden" id="tm-url">
+    <div class="form-field"><label>Job Title</label><input type="text" id="tm-title-show" disabled></div>
+    <div class="form-field"><label>Company</label><input type="text" id="tm-company-show" disabled></div>
+    <div class="form-field">
+      <label>Status</label>
+      <select id="tm-status">
+        <option>Saved</option><option>Applied</option><option>Interview</option><option>Offered</option><option>Rejected</option>
+      </select>
+    </div>
+    <div class="form-field"><label>Notes</label><textarea id="tm-notes" placeholder="Any notes…"></textarea></div>
+    <div class="modal-footer">
+      <button class="btn-sm btn-outline" onclick="closeModal()">Cancel</button>
+      <button class="btn-sm btn-teal" onclick="saveTrack()">Save to Tracker</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentPage = 1;
+let currentData = null;
+let allJobs = [];
+
+const LEVEL_COLORS = { 'Senior':'tag-blue','Mid-Level':'tag-teal','Junior':'tag-amber','Management':'tag-gray' };
+const STATUS_COLORS = { 'Saved':'tag-gray','Applied':'tag-blue','Interview':'tag-amber','Offered':'tag-green','Rejected':'tag-red' };
+
+async function search(page=1) {
+  currentPage = page;
+  document.getElementById('table-body').innerHTML = '<div class="loading"><div class="spinner"></div>Searching…</div>';
+  document.getElementById('pagination').style.display = 'none';
+
+  const params = new URLSearchParams({
+    q:        document.getElementById('f-q').value,
+    location: document.getElementById('f-loc').value,
+    category: document.getElementById('f-cat').value,
+    level:    document.getElementById('f-lvl').value,
+    source:   document.getElementById('f-src').value,
+    salary:   document.getElementById('f-sal').value,
+    page
+  });
+
+  const data = await fetch('/api/jobs?' + params).then(r=>r.json());
+  currentData = data;
+  allJobs = data.jobs;
+
+  // Populate dropdowns once
+  populateSelect('f-cat', data.categories, document.getElementById('f-cat').value);
+  populateSelect('f-lvl', data.levels,     document.getElementById('f-lvl').value);
+  populateSelect('f-src', data.sources,    document.getElementById('f-src').value);
+
+  document.getElementById('result-info').textContent =
+    `${data.total.toLocaleString()} jobs found`;
+
+  if (!data.jobs.length) {
+    document.getElementById('table-body').innerHTML =
+      '<div class="empty-state"><div class="icon">🔍</div><p>No jobs match your filters. Try different keywords or location.</p></div>';
+    return;
+  }
+
+  renderTable(data.jobs);
+  renderPagination(data.total, page, data.per_page);
+}
+
+function populateSelect(id, items, current) {
+  const sel = document.getElementById(id);
+  const first = sel.options[0].outerHTML;
+  sel.innerHTML = first + items.map(i => `<option value="${i}" ${i===current?'selected':''}>${i}</option>`).join('');
+}
+
+function renderTable(jobs) {
+  const rows = jobs.map((j,i) => `
+    <tr>
+      <td>
+        <div class="job-title-cell">${j.title}</div>
+        <div class="job-company">${j.company}</div>
+      </td>
+      <td><span style="font-size:12px; color:var(--gray-500);">📍</span> ${j.location || '—'}</td>
+      <td><span class="tag tag-blue">${j.category || '—'}</span></td>
+      <td><span class="tag ${LEVEL_COLORS[j.job_level]||'tag-gray'}">${j.job_level || '—'}</span></td>
+      <td style="font-family:'IBM Plex Mono',monospace; font-size:12px;">${j.salary_avg ? '$'+Math.round(j.salary_avg/1000)+'K' : '—'}</td>
+      <td><span class="tag tag-gray" style="font-size:10px;">${j.source || '—'}</span></td>
+      <td>
+        <div style="display:flex; gap:6px;">
+          ${j.url ? `<a href="${j.url}" target="_blank" class="btn-sm btn-outline" style="text-decoration:none;">View</a>` : ''}
+          <button class="btn-sm btn-teal" onclick="openTrack(${i})">+ Track</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+
+  document.getElementById('table-body').innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Job Title</th><th>Location</th><th>Category</th>
+          <th>Level</th><th>Salary</th><th>Source</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+function renderPagination(total, page, perPage) {
+  const totalPages = Math.ceil(total / perPage);
+  if (totalPages <= 1) return;
+
+  document.getElementById('page-info').textContent =
+    `Page ${page} of ${totalPages} (${total.toLocaleString()} total)`;
+
+  let btns = `<button class="page-btn" onclick="search(${page-1})" ${page<=1?'disabled':''}>← Prev</button>`;
+  const start = Math.max(1, page-2), end = Math.min(totalPages, page+2);
+  for (let p = start; p <= end; p++)
+    btns += `<button class="page-btn ${p===page?'active':''}" onclick="search(${p})">${p}</button>`;
+  btns += `<button class="page-btn" onclick="search(${page+1})" ${page>=totalPages?'disabled':''}>Next →</button>`;
+
+  document.getElementById('page-btns').innerHTML = btns;
+  document.getElementById('pagination').style.display = 'flex';
+}
+
+function openTrack(idx) {
+  const j = allJobs[idx];
+  document.getElementById('tm-title').value       = j.title;
+  document.getElementById('tm-company').value     = j.company;
+  document.getElementById('tm-url').value         = j.url || '';
+  document.getElementById('tm-title-show').value  = j.title;
+  document.getElementById('tm-company-show').value= j.company;
+  document.getElementById('tm-notes').value       = '';
+  document.getElementById('track-modal').classList.add('open');
+}
+function closeModal() { document.getElementById('track-modal').classList.remove('open'); }
+
+async function saveTrack() {
+  await fetch('/api/tracker', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      title:   document.getElementById('tm-title').value,
+      company: document.getElementById('tm-company').value,
+      url:     document.getElementById('tm-url').value,
+      status:  document.getElementById('tm-status').value,
+      notes:   document.getElementById('tm-notes').value
+    })
+  });
+  closeModal();
+  showToast('✅ Added to tracker!');
+}
+
+function exportCSV() {
+  if (!allJobs.length) return showToast('No jobs to export', 'error');
+  const keys = ['title','company','location','category','job_level','salary_avg','source','url'];
+  const rows = [keys.join(','), ...allJobs.map(j => keys.map(k => `"${(j[k]||'').toString().replace(/"/g,'""')}"`).join(','))];
+  const blob = new Blob([rows.join('\n')], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `jobs_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  showToast('✅ CSV downloaded!');
+}
+
+// Enter key search
+document.addEventListener('keydown', e => { if(e.key==='Enter') search(1); });
+search(1);
+</script>
+{% endblock %}

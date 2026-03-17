@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% set active_page = "tracker" %}
+{% block title %}My Applications{% endblock %}
+{% block page_title %}My Applications{% endblock %}
+
+{% block content %}
+
+<!-- Stats Row -->
+<div class="kpi-grid" id="tracker-stats" style="grid-template-columns: repeat(5,1fr);">
+  <div class="kpi-card blue"><div class="kpi-label">Total</div><div class="kpi-value" id="s-total">—</div><div class="kpi-icon">📋</div></div>
+  <div class="kpi-card" style="--c:var(--gray-300)"><div class="kpi-label">Saved</div><div class="kpi-value" id="s-saved">—</div><div class="kpi-icon">💾</div></div>
+  <div class="kpi-card teal"><div class="kpi-label">Applied</div><div class="kpi-value" id="s-applied">—</div><div class="kpi-icon">📨</div></div>
+  <div class="kpi-card amber"><div class="kpi-label">Interview</div><div class="kpi-value" id="s-interview">—</div><div class="kpi-icon">🎯</div></div>
+  <div class="kpi-card green"><div class="kpi-label">Offered</div><div class="kpi-value" id="s-offered">—</div><div class="kpi-icon">✅</div></div>
+</div>
+
+<!-- Toolbar -->
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+  <div style="display:flex; gap:8px; align-items:center;">
+    <input type="text" id="tracker-search" placeholder="Search applications…"
+      style="padding:7px 12px; border:1.5px solid var(--gray-100); border-radius:var(--radius); font-family:inherit; font-size:13px; outline:none; width:220px;"
+      oninput="filterApps()">
+    <select id="status-filter"
+      style="padding:7px 12px; border:1.5px solid var(--gray-100); border-radius:var(--radius); font-family:inherit; font-size:13px; outline:none;"
+      onchange="filterApps()">
+      <option value="">All Statuses</option>
+      <option>Saved</option><option>Applied</option><option>Interview</option><option>Offered</option><option>Rejected</option>
+    </select>
+  </div>
+  <button class="btn-sm btn-teal" onclick="openAddModal()">+ Add Application</button>
+</div>
+
+<!-- Table -->
+<div class="table-card">
+  <div class="table-header">
+    <span class="table-title">Applications</span>
+    <span id="app-count" style="font-size:12px; color:var(--gray-500);"></span>
+  </div>
+  <div id="apps-body">
+    <div class="loading"><div class="spinner"></div>Loading…</div>
+  </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <div class="modal-title">➕ Add Job Application</div>
+    <div class="form-field"><label>Job Title *</label><input type="text" id="a-title" placeholder="e.g. Python Developer"></div>
+    <div class="form-field"><label>Company *</label><input type="text" id="a-company" placeholder="e.g. Google"></div>
+    <div class="form-field"><label>Job URL</label><input type="url" id="a-url" placeholder="https://…"></div>
+    <div class="form-field">
+      <label>Status</label>
+      <select id="a-status"><option>Saved</option><option>Applied</option><option>Interview</option><option>Offered</option><option>Rejected</option></select>
+    </div>
+    <div class="form-field"><label>Notes</label><textarea id="a-notes" placeholder="Any notes about this application…"></textarea></div>
+    <div class="modal-footer">
+      <button class="btn-sm btn-outline" onclick="closeModal('add-modal')">Cancel</button>
+      <button class="btn-sm btn-teal" onclick="saveAdd()">Add Application</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <div class="modal-title">✏️ Update Application</div>
+    <input type="hidden" id="e-id">
+    <div class="form-field"><label>Job Title</label><input type="text" id="e-title" disabled></div>
+    <div class="form-field"><label>Company</label><input type="text" id="e-company" disabled></div>
+    <div class="form-field">
+      <label>Status</label>
+      <select id="e-status"><option>Saved</option><option>Applied</option><option>Interview</option><option>Offered</option><option>Rejected</option></select>
+    </div>
+    <div class="form-field"><label>Notes</label><textarea id="e-notes"></textarea></div>
+    <div class="modal-footer">
+      <button class="btn-sm btn-outline" onclick="closeModal('edit-modal')">Cancel</button>
+      <button class="btn-sm btn-teal" onclick="saveEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allApps = [];
+
+async function loadApps() {
+  const data = await fetch('/api/tracker').then(r=>r.json());
+  allApps = data.applications;
+
+  // Stats
+  const s = data.stats;
+  const total = Object.values(s).reduce((a,b)=>a+b, 0);
+  document.getElementById('s-total').textContent     = total;
+  document.getElementById('s-saved').textContent     = s.Saved    || 0;
+  document.getElementById('s-applied').textContent   = s.Applied  || 0;
+  document.getElementById('s-interview').textContent = s.Interview || 0;
+  document.getElementById('s-offered').textContent   = s.Offered  || 0;
+
+  filterApps();
+}
+
+function filterApps() {
+  const q   = document.getElementById('tracker-search').value.toLowerCase();
+  const sta = document.getElementById('status-filter').value;
+  const filtered = allApps.filter(a => {
+    const matchQ = !q || a.title.toLowerCase().includes(q) || a.company.toLowerCase().includes(q);
+    const matchS = !sta || a.status === sta;
+    return matchQ && matchS;
+  });
+  document.getElementById('app-count').textContent = `${filtered.length} of ${allApps.length}`;
+  renderApps(filtered);
+}
+
+function renderApps(apps) {
+  if (!apps.length) {
+    document.getElementById('apps-body').innerHTML =
+      '<div class="empty-state"><div class="icon">📭</div><p>No applications yet. Search jobs and click "+ Track".</p></div>';
+    return;
+  }
+
+  const rows = apps.map(a => `
+    <tr>
+      <td>
+        <div class="job-title-cell">${a.title}</div>
+        <div class="job-company">${a.company}</div>
+      </td>
+      <td><span class="tag status-${a.status}">${a.status}</span></td>
+      <td style="font-size:12px; color:var(--gray-500);">${a.applied_date || '—'}</td>
+      <td style="font-size:12px; color:var(--gray-500); max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${a.notes || '—'}</td>
+      <td>
+        <div style="display:flex; gap:6px;">
+          ${a.url ? `<a href="${a.url}" target="_blank" class="btn-sm btn-outline" style="text-decoration:none;">View</a>` : ''}
+          <button class="btn-sm btn-outline" onclick="openEdit(${a.id}, '${escStr(a.title)}', '${escStr(a.company)}', '${a.status}', '${escStr(a.notes||'')}')">Edit</button>
+          <button class="btn-sm btn-danger" onclick="deleteApp(${a.id})">Delete</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+
+  document.getElementById('apps-body').innerHTML = `
+    <table>
+      <thead><tr><th>Job</th><th>Status</th><th>Date</th><th>Notes</th><th>Actions</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+function escStr(s) { return s.replace(/'/g, "\\'").replace(/"/g, '&quot;'); }
+
+function openAddModal() {
+  ['a-title','a-company','a-url','a-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('a-status').value = 'Saved';
+  document.getElementById('add-modal').classList.add('open');
+}
+
+async function saveAdd() {
+  const title = document.getElementById('a-title').value.trim();
+  const company = document.getElementById('a-company').value.trim();
+  if (!title || !company) return showToast('Title and company required', 'error');
+  await fetch('/api/tracker', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ title, company, url: document.getElementById('a-url').value, status: document.getElementById('a-status').value, notes: document.getElementById('a-notes').value })
+  });
+  closeModal('add-modal');
+  showToast('✅ Application added!');
+  loadApps();
+}
+
+function openEdit(id, title, company, status, notes) {
+  document.getElementById('e-id').value      = id;
+  document.getElementById('e-title').value   = title;
+  document.getElementById('e-company').value = company;
+  document.getElementById('e-status').value  = status;
+  document.getElementById('e-notes').value   = notes;
+  document.getElementById('edit-modal').classList.add('open');
+}
+
+async function saveEdit() {
+  const id = document.getElementById('e-id').value;
+  await fetch(`/api/tracker/${id}`, {
+    method: 'PUT',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ status: document.getElementById('e-status').value, notes: document.getElementById('e-notes').value })
+  });
+  closeModal('edit-modal');
+  showToast('✅ Updated!');
+  loadApps();
+}
+
+async function deleteApp(id) {
+  if (!confirm('Delete this application?')) return;
+  await fetch(`/api/tracker/${id}`, { method: 'DELETE' });
+  showToast('Deleted', 'error');
+  loadApps();
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+loadApps();
+</script>
+{% endblock %}
